@@ -6,6 +6,12 @@
       "runtimeExecutable": "python3",
       "runtimeArgs": ["-m", "http.server", "8123", "--directory", "public"],
       "port": 8123
+    },
+    {
+      "name": "reels",
+      "runtimeExecutable": "alati/reels/.venv/bin/python",
+      "runtimeArgs": ["alati/reels/reels.py"],
+      "port": 8765
     }
   ]
 }

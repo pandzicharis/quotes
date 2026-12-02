@@ -1,6 +1,6 @@
 /* ============================================================
    REELS — hafiz zalijepi link YouTube predavanja, ostalo je automatski.
-   Posao radi radnik u Dockeru na laptopu (alati/reels/radnik.py): zvuk,
+   Posao radi radnik na GitHubu ili u Dockeru na laptopu (alati/reels/radnik.py): zvuk,
    transkript (Groq), AI izbor, ispravke i montaža (Gemini), komadi videa i
    izrada 1080×1920 s brendom. Ovdje se prate koraci, pregleda reel (uživo,
    s grafikama, preko YouTube playera, ili gotov MP4), podese isječci i
@@ -22,7 +22,7 @@ const STATUS = { c: 'Čeka na red', a: 'AI doteruje', v: 'Skida video', p: 'Prav
 /* Jedna traka po reelu, od 0 do 100 kroz sve korake: [početak, širina] dijela trake za svaki korak */
 const DIO_TRAKE = { c: [0, 0], a: [0, 0], v: [5, 10], p: [15, 50], w: [65, 0], s: [65, 35], g: [100, 0] };
 
-let poslovi = [], radnik = null, posao = null, aktivan = -1, izmijenjeni = new Set();
+let poslovi = [], radnik = null, server = false, posao = null, aktivan = -1, izmijenjeni = new Set();
 let recenice = [], player = null, igrac = null, krajPustanja = null, redPustanja = [];
 let mod = 'reel', pregled = null, uvodT = null;   // pregled: { i, komadi, uvod } dok se isječak pušta s grafikama
 const UVOD_MS = 2400, KRAJ_MS = 3200;           // kao UVOD_S i KRAJ_S u reels.py
@@ -50,7 +50,7 @@ function tok(p) {
   const korak = m ? +m[1] : 0;
   const [kodovi = '', procenti = ''] = (m?.[4] || '').split('|');   // po isječku: kod koraka i procenat tog koraka
   if (p.stanje === 'radi') return { vrsta: 'radi', korak: korak || 1, opis: m ? m[3] : (p.faza || 'Počinjem…'), kodovi, procenti: procenti.split(',').map(Number), procenat: p.procenat };
-  if (p.zahtjev) return { vrsta: 'ceka', korak: 0, opis: radnik?.ziv ? 'Na redu — počinje za par sekundi' : 'Čeka da se laptop uključi', kodovi: '' };
+  if (p.zahtjev) return { vrsta: 'ceka', korak: 0, opis: radnik?.ziv ? 'Na redu — počinje za par sekundi' : server ? 'Na redu — server počinje za minut-dva' : 'Čeka da se laptop uključi', kodovi: '' };
   if (p.stanje === 'greska') return { vrsta: 'greska', korak, opis: p.greska || 'Greška', kodovi: '' };
   if (p.stanje === 'gotovo') return { vrsta: 'gotovo', korak: 6, opis: m ? m[3] : (p.faza || 'Gotovo'), kodovi: '' };
   return { vrsta: 'ceka', korak: 0, opis: 'Čeka…', kodovi: '' };
@@ -81,7 +81,12 @@ function crtajTok() {
 function crtajRadnika() {
   const el = $('#rl-radnik');
   const ziv = radnik?.ziv;
-  el.className = `rl-radnik${ziv ? ' ziv' : ''}`;
+  el.className = `rl-radnik${ziv || server ? ' ziv' : ''}`;
+  if (server) {                       // radnik na GitHubu: pokrene se kad ima posla, laptop ne treba
+    el.textContent = ziv ? 'Server obrađuje' : 'Server spreman';
+    el.title = 'Novi posao pokrene radnika na GitHubu (počne za minut-dva); laptop ne treba';
+    return;
+  }
   el.textContent = ziv ? 'Laptop je uključen' : radnik?.vidjen
     ? `Laptop isključen · zadnji put ${new Date(radnik.vidjen).toLocaleString('bs-BA', { dateStyle: 'short', timeStyle: 'short' })}`
     : 'Laptop se još nije javio';
@@ -101,7 +106,7 @@ function crtajListu() {
 
 async function osvjeziListu() {
   try {
-    ({ poslovi, radnik } = await api('lista'));
+    ({ poslovi, radnik, server = false } = await api('lista'));
     poruka('');
     crtajRadnika(); crtajListu();
   } catch (e) { poruka(e.message, true); }

@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Radnik za reelse — vrti se u Dockeru na laptopu (alati/reels: docker compose up -d).
+"""Radnik za reelse — na serveru (GitHub Actions, .github/workflows/reels.yml, REELS_JEDNOM=1) ili u
+Dockeru na laptopu (alati/reels: docker compose up -d).
+
+Na serveru: admin javi GitHubu da ima posla → radnik s YouTube kolačićima (YTDLP_COOKIES) kratko uzme
+samo zvuk za transkript i odmah ga obriše, a od videa skida samo dijelove koji ulaze u reelse; kad red
+ostane prazan, izađe.
 
 Hafiz u adminu (tab „Reels“) zalijepi YouTube link → red u Supabase tabeli
 `reels_poslovi` (sql/reels.sql). Radnik ga preuzme s kućnog interneta (YouTube
@@ -41,6 +46,8 @@ VERZIJA = "4"
 VIDEO_DANA, REELS_DANA = 7, 14          # lokalni komadi videa / reelsi u Storageu
 KOMAD_S = 10 * 60                       # zvuk za Groq ide u komadima od 10 min, svi istovremeno
 FORMAT = "bv*[height<=1080][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]/b"
+SERVER = bool(os.environ.get("REELS_JEDNOM"))    # GitHub Actions: samo dijelovi videa, red jednom pa kraj
+KOLACICI = os.environ.get("YTDLP_COOKIES", "")    # YouTube kolačići iz posebnog Chrome profila (server)
 
 S = requests.Session()
 S.headers.update({"apikey": SB_KEY, "Authorization": f"Bearer {SB_KEY}"})
@@ -349,10 +356,22 @@ R.llm = llm
 
 # ───────────────────────────── preuzimanje (kućni internet) ─────────────────────────────
 
+def _kolacici():
+    return ["--cookies", KOLACICI] if KOLACICI and Path(KOLACICI).is_file() else []
+
+
+def _poruka_yt(greska):
+    if "confirm you" in greska or "Sign in" in greska:
+        greska += " — YouTube traži prijavu: osvježi YT_COOKIES (alati/reels/yt-kolacici.sh)"
+    return "YouTube preuzimanje nije uspjelo: " + greska
+
+
 def yt(args, javi=None, opis=""):
-    """yt-dlp; YouTube zna povremeno vratiti 403 na link — tada pokušaj ponovo (novi linkovi)."""
-    cmd = ["yt-dlp", "--newline", "--no-playlist", "--no-update", *args]
-    for pokusaj in range(3):
+    """yt-dlp; YouTube zna povremeno vratiti 403 na link — tada pokušaj ponovo (novi linkovi).
+    S kolačićima (server) prvo s njima; ako ne prođe, još jednom bez njih."""
+    kol, prva, poruka = _kolacici(), None, ""
+    for pokusaj in range(5):
+        cmd = ["yt-dlp", "--newline", "--no-playlist", "--no-update", *kol, *args]
         p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         zadnje = []
         for line in p.stdout:
@@ -363,11 +382,17 @@ def yt(args, javi=None, opis=""):
         if not p.wait():
             return
         greske = [z for z in zadnje if "ERROR" in z] or zadnje[-3:]
-        if pokusaj < 2 and any(k in " ".join(greske) for k in ("403", "HTTP Error", "timed out", "Connection")):
-            log("yt-dlp:", " ".join(greske)[-160:], "→ ponovo")
+        poruka = " ".join(greske)[-500:]
+        if pokusaj < 2 and any(k in poruka for k in ("403", "HTTP Error", "timed out", "Connection")):
+            log("yt-dlp:", poruka[-160:], "→ ponovo")
             time.sleep(3 * (pokusaj + 1))
             continue
-        raise RuntimeError("YouTube preuzimanje nije uspjelo: " + " ".join(greske)[-500:])
+        if kol:
+            log("yt-dlp s kolačićima:", poruka[-160:], "→ bez kolačića")
+            prva, kol = poruka, []
+            continue
+        break
+    raise RuntimeError(_poruka_yt(prva or poruka))
 
 
 def skini_zvuk(d, url, javi):
@@ -375,6 +400,54 @@ def skini_zvuk(d, url, javi):
     if not [f for f in d.glob("zvuk.*") if not f.name.endswith((".json", ".part"))]:
         yt(["-f", "249/250/139/worstaudio[acodec!=none]/ba", "--write-info-json", "-o", str(d / "zvuk.%(ext)s"), url],
            javi, "Preuzimam zvuk")
+
+
+_URLOVI, _URL_BRAVA = {}, threading.Lock()
+
+
+def yt_urlovi(url, svjeze=False):
+    """Direktni linkovi slike i zvuka (važe nekoliko sati) — ffmpeg iz njih uzme samo dio koji treba."""
+    with _URL_BRAVA:
+        k = _URLOVI.get(url)
+        if k and not svjeze and time.time() - k[0] < 3 * 3600:
+            return k[1]
+        greska = ""
+        for kol in ([_kolacici(), []] if _kolacici() else [[]]):
+            r = subprocess.run(["yt-dlp", "--no-update", "--no-playlist", "-q", *kol, "-g", "-f", FORMAT, url],
+                               capture_output=True, text=True, timeout=180)
+            linkovi = [x for x in r.stdout.split() if x.startswith("http")]
+            if not r.returncode and linkovi:
+                _URLOVI[url] = (time.time(), linkovi)
+                return linkovi
+            greska = greska or r.stderr.strip()[-400:]
+        raise RuntimeError(_poruka_yt(greska))
+
+
+def segment(d, url, a, b):
+    """Samo dio videa od a do b (uz malo prostora s obje strane) → (fajl, gdje fajl počinje u videu)."""
+    a, b = max(0.0, a - 1.5), b + 1.0
+    for f in d.glob("seg_*.mp4"):
+        m = re.fullmatch(r"seg_([\d.]+)_([\d.]+)\.mp4", f.name)
+        if m and float(m[1]) <= a + 0.01 and float(m[2]) >= b - 0.01:
+            return f, float(m[1])
+    out = d / f"seg_{a:.2f}_{b:.2f}.mp4"
+    tmp = d / f"_{out.name}"
+    mreza = ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]
+    for pokusaj in range(2):
+        linkovi = yt_urlovi(url, svjeze=pokusaj > 0)
+        ulazi = []
+        for l in linkovi[:2]:
+            ulazi += [*mreza, "-ss", f"{a:.3f}", "-i", l]
+        mapa = ["-map", "0:v:0", "-map", "1:a:0"] if len(linkovi) > 1 else ["-map", "0:v:0", "-map", "0:a:0"]
+        try:
+            R.ffmpeg(*ulazi, "-t", f"{b - a:.3f}", *mapa, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "16",
+                     "-c:a", "aac", "-b:a", "192k", tmp)
+            tmp.rename(out)
+            return out, a
+        except RuntimeError:
+            if pokusaj:
+                raise
+    raise RuntimeError("Dio videa nije preuzet")
 
 
 PREUZIMANJA, VIDEO_NAPREDAK = {}, {}        # yt_id → Future i procenat skidanja cijelog videa
@@ -631,12 +704,16 @@ def pripremi(p, st):
         else:
             st.korak_(1, "Preuzimam zvuk")
             skini_zvuk(d, p["url"], lambda o, pr=None: st.procenat(o, pr))
-            video_u_pozadini(d, p["url"])           # cijeli video se skida dok rade transkript i AI
+            if not SERVER:
+                video_u_pozadini(d, p["url"])       # cijeli video se skida dok rade transkript i AI
             st.korak_(2, "Transkript (Groq)")
             t = time.time()
             transkribuj(vid, lambda o, pr=None: st.procenat(o, pr))
             log(f"transkript {round(time.time() - t)} s")
             posalji_json(f"{p['id']}/transkript.json", R.citaj(d / "transkript.json"))
+            for f in d.glob("zvuk.*"):              # zvuk je bio samo za transkript
+                if not f.name.endswith(".json"):
+                    f.unlink(missing_ok=True)
     if p.get("ispravke") and not (d / "ispravke.json").exists():
         R.pisi(d / "ispravke.json", p["ispravke"])
     info = R.citaj(d / "zvuk.info.json", {})
@@ -649,7 +726,8 @@ def pripremi(p, st):
         proj["tema"] = p["tema"]
     R.pisi(d / "projekat.json", proj)
     izmijeni(p["id"], {k: proj[k] for k in ("naslov", "kanal", "trajanje")}, sadrzaj=False)
-    video_u_pozadini(d, p["url"])
+    if not SERVER:
+        video_u_pozadini(d, p["url"])
     return d
 
 
@@ -672,8 +750,8 @@ def izbor(p, d, st):
 
 def napravi(p, d, st, dorada):
     """Koraci 4–5, za svaki isječak zasebno i tri istovremeno: AI doteruje (ispravke, montaža) dok se cijeli
-    video skida (jednom) → lice i titlovi → reel (izrezan iz tog videa) → slanje. Reel čiji se izgled nije
-    promijenio se ne pravi ponovo. Svaki isječak javlja svoj procenat (skidanje, izrada, slanje)."""
+    video skida (jednom; na serveru samo dio za taj isječak) → lice i titlovi → reel → slanje. Reel čiji se
+    izgled nije promijenio se ne pravi ponovo (ni video za njega ne treba). Svaki isječak javlja svoj procenat."""
     vid, pid = p["yt_id"], p["id"]
     isjecci = [dict(x) for x in p.get("isjecci") or []]
     pocetni = json.dumps(p.get("isjecci") or [], sort_keys=True)
@@ -684,13 +762,34 @@ def napravi(p, d, st, dorada):
     st.korak_(4 if dorada else 5, "AI doteruje isječke" if dorada else "Reelsi")
     gotovi, brava, velicina = [], threading.Lock(), {}
     salje = threading.Lock()                     # šalje se jedan po jedan: upload je usko grlo, pa prvi stigne prije
-    fut = video_u_pozadini(d, p["url"])
+    fut = None if SERVER else video_u_pozadini(d, p["url"])
 
     def prati_video():                           # procenat skidanja za isječke koji čekaju video
         while not fut.done():
             st.video(VIDEO_NAPREDAK.get(vid, 0))
             time.sleep(2)
-    threading.Thread(target=prati_video, daemon=True).start()
+    if fut:
+        threading.Thread(target=prati_video, daemon=True).start()
+
+    def video(i, x):
+        """Izvor za isječak → (fajl, gdje fajl počinje u videu): na serveru samo njegov dio, inače cijeli video."""
+        if SERVER:
+            st.isjecak(i, "v")
+            k = x.get("komadi") or []
+            izvor, pomak = segment(d, p["url"], min([float(x["od"])] + [z[0] for z in k]),
+                                   max([float(x["do"])] + [z[1] for z in k]))
+        else:
+            if not fut.done():
+                st.isjecak(i, "v")
+            izvor, pomak = fut.result(), 0.0
+        with brava:
+            if not velicina:
+                velicina["s"], velicina["v"] = velicina_videa(izvor)
+                proj = R.citaj(d / "projekat.json")
+                proj["sirina"], proj["visina"] = velicina["s"], velicina["v"]
+                proj["tema"] = tema
+                R.pisi(d / "projekat.json", proj)
+        return izvor, pomak
 
     def jedan(i, x):
         br = i + 1
@@ -703,22 +802,14 @@ def napravi(p, d, st, dorada):
             elif not x.get("titlovi"):                   # hafiz je pomjerio raspon → AI ispravi novi dio
                 st.isjecak(i, "a")
                 R.ispravi_raspon(vid, float(x["od"]), float(x["do"]), lambda *a: None)
-            if not fut.done():
-                st.isjecak(i, "v")
-            izvor = fut.result()
-            with brava:
-                if not velicina:
-                    velicina["s"], velicina["v"] = velicina_videa(izvor)
-                    proj = R.citaj(d / "projekat.json")
-                    proj["sirina"], proj["visina"] = velicina["s"], velicina["v"]
-                    proj["tema"] = tema
-                    R.pisi(d / "projekat.json", proj)
-            if dorada:
-                x["pozicija"] = pozicija_lica(izvor, x["od"], x["do"])
             if not x.get("titlovi"):
                 x["titlovi"], x["komadi"] = titlovi_i_komadi(vid, x)
             elif not x.get("komadi"):
                 x["komadi"] = titlovi_i_komadi(vid, x)[1]
+            izvor, pomak = None, 0.0
+            if dorada:
+                izvor, pomak = video(i, x)
+                x["pozicija"] = pozicija_lica(izvor, x["od"] - pomak, x["do"] - pomak)
             ot = otisak(x, tema)
             if ot in stari:
                 g = {**stari[ot], "br": br, "ime": re.sub(r"^\d+", f"{br:02d}", stari[ot]["ime"])}
@@ -730,9 +821,12 @@ def napravi(p, d, st, dorada):
                 if gotov:                                # napravljen ranije, slanje je palo — ne pravi iznova
                     fajl, ime = gotov[0], gotov[0].name
                 else:
+                    if izvor is None:
+                        izvor, pomak = video(i, x)
+                        st.isjecak(i, "p")
                     for star in (d / "reels").glob(f"{br:02d}-*"):
                         star.unlink()
-                    ime = R.napravi_reel(vid, x, br, lambda *a: None, izvor=izvor,
+                    ime = R.napravi_reel(vid, x, br, lambda *a: None, izvor=izvor, pomak=pomak,
                                          napredak=lambda f: st.napredak(i, 100 * f))
                     fajl = d / "reels" / ime
                     fajl.with_suffix(".otisak").write_text(ot)
@@ -798,7 +892,7 @@ def obradi(p):
         log("veza puca, posao čeka:", str(e)[:160])
         javi.stani()
         try:
-            izmijeni(pid, {"faza": "Internet na laptopu je spor ili puca — nastavljam za 2 min"}, sadrzaj=False)
+            izmijeni(pid, {"faza": "Internet je spor ili puca — nastavljam za 2 min"}, sadrzaj=False)
         except Exception:  # noqa: BLE001
             pass
         time.sleep(120)
@@ -846,8 +940,23 @@ def osvjezi_ytdlp():
     subprocess.run(["pip", "install", "-q", "-U", "yt-dlp[default]"], capture_output=True)
 
 
+def jednom():
+    """Server (GitHub Actions): odradi sve što čeka u redu, počisti staro i izađi."""
+    threading.Thread(target=puls, daemon=True).start()
+    n = 0
+    while p := sljedeci():
+        if not LLM:
+            pripremi_llm()                   # tek kad ima posla: proba modela troši besplatnu kvotu
+        obradi(p)
+        n += 1
+    pocisti()
+    log(f"Gotovo, poslova: {n}")
+
+
 def main():
     R.RADNO.mkdir(parents=True, exist_ok=True)
+    if SERVER:
+        return jednom()
     pripremi_llm()
     threading.Thread(target=puls, daemon=True).start()
     log(f"Radnik spreman ({SB_URL}). Čekam poslove iz admina…")

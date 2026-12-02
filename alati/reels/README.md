@@ -69,9 +69,26 @@ Mana: radi samo dok je Mac upaljen i samo na Macu s Apple čipom (MLX). Ako se k
 - Kadar **video gore, brend dole** je podrazumijevan (video 1080 × 1500 koji se pri dnu pretopi u zelenu). Kadar **izrez** puni cijeli ekran (klizač „pozicija“ pomjera izrez lijevo-desno; zlatni okvir na videu pokazuje šta ulazi). Kadar **cijeli kadar + zamućena pozadina** je bolji kad su u kadru dvije osobe ili kad je snimak širok.
 - YouTube povremeno promijeni nešto pa preuzimanje padne. `./reels` zato jednom sedmično sam osvježi yt-dlp.
 
+## Server (GitHub Actions) — laptop ne treba
+
+Isti radnik (`radnik.py`) radi na GitHubu, kao pjesme u Dino Merlin projektu: admin kod novog posla, „Napravi“ i „Predloži“ pošalje GitHubu `repository_dispatch` → workflow `.github/workflows/reels.yml` odradi sve što čeka i izađe (`REELS_JEDNOM=1`). Zvuk se uzme samo za transkript i odmah obriše; od videa se ne skida cijeli fajl, nego samo dijelovi koji ulaze u reelse (`yt-dlp -g` + ffmpeg `-ss`). Reel koji se nije promijenio ne traži ni video. Svaki sat workflow i sam provjeri red (ako je slanje iz admina palo ili je posao prekinut), a u 03 h počisti stare reelse.
+
+YouTube GitHubov server bez prijave odbija („not a bot“). Ranije probe (22. 11. 2026) su pale; Dino Merlin prolazi s kolačićima iz **posebnog Chrome profila koji se poslije više ne otvara** (kolačići se tada ne rotiraju i važe mjesecima). Ako preuzimanje ipak padne, admin pokaže grešku s uputom; tada osvježi kolačiće ili vrati Docker na laptopu (ispod).
+
+Jednom:
+
+1. Chrome → slika gore desno → Add → profil **Reels** → prijavi se na youtube.com (može poseban Google nalog) → zatvori taj prozor i ne otvaraj ga više.
+2. `alati/reels/yt-kolacici.sh "Reels"` — kopira kolačiće i otvori GitHub → Secrets: Name `YT_COOKIES`, Cmd+V, Add secret.
+3. Isto mjesto, repo tajne: `GROQ_API_KEY`, `GEMINI_API_KEY`.
+4. GitHub → Settings → Environments: `test` i `produkcija`, u svakom tajne `SUPABASE_URL` i `SUPABASE_SECRET_KEY` (test: `poruka-dana-test`).
+5. GitHub → Settings → Developer settings → Fine-grained token, samo repo `quotes`, dozvola **Contents: Read and write** (za `repository_dispatch`) → Vercel → Environment Variables: `GITHUB_REELS_TOKEN` (Production i Preview) → redeploy.
+6. Workflow mora biti na `trunk` (GitHub `repository_dispatch` i raspored pokreće samo s glavne grane). Test okruženje uzima kod radnika s grane `test`, produkcija s `trunk`.
+
+Provjera: GitHub → Actions → Reels → Run workflow (ručno pokretanje uvijek odradi red). Logovi su javni (repo je javan) — radnik ne ispisuje ključeve ni kolačiće. Kad server radi, Docker na laptopu ugasi (`docker compose down`): dva radnika bi uzela isti posao.
+
 ## Radnik u Dockeru + tab „Reels“ u adminu
 
-Hafiz u adminu (tab **Reels**) zalijepi YouTube link, a sve ostalo je automatski. Obradu radi radnik u Dockeru na laptopu (`radnik.py`, s istom logikom kao lokalni alat), jer YouTube serverske adrese (Vercel, GitHub) blokira i uz kolačiće. Tri probe na GitHubovom serveru su to potvrdile 22. 11. 2026. Admin pokazuje je li laptop uključen; posao čeka dok se laptop ne otvori. Gotovi reelsi ostaju u adminu i kad je laptop zatvoren.
+Hafiz u adminu (tab **Reels**) zalijepi YouTube link, a sve ostalo je automatski. Bez `GITHUB_REELS_TOKEN` obradu radi radnik u Dockeru na laptopu (`radnik.py`, s istom logikom kao lokalni alat), s kućnog interneta. Admin pokazuje je li laptop uključen; posao čeka dok se laptop ne otvori. Gotovi reelsi ostaju u adminu i kad je laptop zatvoren.
 
 Tok: zvuk (yt-dlp) → transkript (Groq Whisper, besplatno; rezerva faster-whisper na procesoru) → izbor, tema, ispravke titlova i rezovi (Gemini, besplatno; rezerva Groq) → lice za izrez (OpenCV) → izrada (ffmpeg + Pillow, kao lokalno) → Supabase Storage (bucket `reels`). Video se skida u pozadini dok traju transkript i AI. Kad hafiz izmijeni isječak, prave se samo izmijenjeni reelsi.
 
@@ -94,5 +111,6 @@ Laptop dok radi ne smije zaspati; Docker to ne može spriječiti. Na struji: Sys
 | transkript, rečenice | Storage `reels/<posao>/` | isto |
 | gotovi reelsi (MP4, ~12 MB po minuti) | Storage `reels/<posao>/` | 14 dana bez izmjena, pa se obrišu („Napravi izmijenjene“ ih vraća) |
 | izvorni video | Docker volume na laptopu | 7 dana |
+| zvuk i dijelovi videa na serveru | GitHub runner | dok posao traje (zvuk se briše odmah poslije transkripta) |
 
 Besplatni Supabase ima 1 GB Storagea i najviše 50 MB po fajlu; radnik kodira ispod toga (`-crf 21`, najviše 3 Mbit/s).

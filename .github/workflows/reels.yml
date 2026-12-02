@@ -1,0 +1,108 @@
+name: Reels
+
+# Radnik za reelse na GitHubu umjesto na laptopu (alati/reels/radnik.py, REELS_JEDNOM=1).
+# Admin (api/_lib/reels.js) kod novog posla, „Napravi“ i „Predloži“ pošalje
+# `repository_dispatch` (okruzenje: test | produkcija) → radnik odradi sve što čeka i izađe.
+# Zvuk se uzme samo za transkript pa obriše; od videa se skidaju samo dijelovi za reelse.
+# Svaki sat provjera reda (ako je slanje iz admina palo ili je posao prekinut), u 03 h i čišćenje.
+#
+# YouTube GitHubov server bez prijave odbija („not a bot“) — zato kolačići iz posebnog
+# Chrome profila u tajni YT_COOKIES (alati/reels/yt-kolacici.sh, README → Server).
+# repository_dispatch i schedule rade samo s glavne grane (trunk).
+on:
+  repository_dispatch:
+    types: [reels]
+  workflow_dispatch:
+    inputs:
+      okruzenje:
+        description: test, produkcija ili oba
+        default: oba
+  schedule:
+    - cron: '23 * * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  radnik:
+    strategy:
+      fail-fast: false
+      matrix:
+        okruzenje: ${{ fromJSON(github.event.client_payload.okruzenje && format('["{0}"]', github.event.client_payload.okruzenje) || (inputs.okruzenje && inputs.okruzenje != 'oba' && format('["{0}"]', inputs.okruzenje)) || '["test","produkcija"]') }}
+    environment: ${{ matrix.okruzenje }}
+    concurrency:
+      group: reels-${{ matrix.okruzenje }}
+      cancel-in-progress: false
+    # macOS kao Dino Merlin (tamo YouTube s kolačićima prolazi); varijabla REELS_RUNNER=ubuntu-latest za Linux
+    runs-on: ${{ vars.REELS_RUNNER || 'macos-latest' }}
+    timeout-minutes: 120
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      YT_COOKIES: ${{ secrets.YT_COOKIES }}
+    steps:
+      - name: Ima li posla
+        id: red
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SECRET_KEY" ]; then
+            echo "::warning::Okruženje ${{ matrix.okruzenje }} nema SUPABASE_URL / SUPABASE_SECRET_KEY"
+            echo "radi=0" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          n=$(curl -sf "$SUPABASE_URL/rest/v1/reels_poslovi?zahtjev=not.is.null&select=id" \
+            -H "apikey: $SUPABASE_SECRET_KEY" -H "Authorization: Bearer $SUPABASE_SECRET_KEY" | grep -o '"id"' | wc -l | tr -d ' ')
+          echo "poslova na čekanju: $n"
+          if [ "${n:-0}" -gt 0 ] || { [ "${{ github.event_name }}" = schedule ] && [ "$(date -u +%H)" = 03 ]; } \
+             || [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            echo "radi=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "radi=0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.red.outputs.radi == '1'
+        with:
+          ref: ${{ matrix.okruzenje == 'test' && 'test' || 'trunk' }}
+
+      - uses: actions/setup-python@v5
+        if: steps.red.outputs.radi == '1'
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: alati/reels/requirements.txt
+
+      - name: ffmpeg, Python paketi, fontovi
+        if: steps.red.outputs.radi == '1'
+        working-directory: alati/reels
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then brew install --quiet ffmpeg; else sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
+          python -m pip install --quiet -r requirements.txt
+          python -m pip install --quiet --upgrade "yt-dlp[default]"
+          mkdir -p fontovi && B=https://raw.githubusercontent.com/google/fonts/main/ofl
+          curl -sfL -o fontovi/IBMPlexSans.ttf "$B/ibmplexsans/IBMPlexSans%5Bwdth,wght%5D.ttf"
+          curl -sfL -o fontovi/EBGaramond-Italic.ttf "$B/ebgaramond/EBGaramond-Italic%5Bwght%5D.ttf"
+          curl -sfL -o fontovi/OFL.txt "$B/ibmplexsans/OFL.txt"
+
+      - name: YouTube kolačići
+        if: steps.red.outputs.radi == '1'
+        run: |
+          if [ -z "$YT_COOKIES" ]; then
+            echo "::warning::Nema tajne YT_COOKIES — YouTube će GitHubov server vjerovatno odbiti (alati/reels/yt-kolacici.sh)"
+          else
+            printf '%s\n' "$YT_COOKIES" > "$RUNNER_TEMP/yt-cookies.txt"
+            echo "YTDLP_COOKIES=$RUNNER_TEMP/yt-cookies.txt" >> "$GITHUB_ENV"
+          fi
+
+      - name: Radnik
+        if: steps.red.outputs.radi == '1'
+        working-directory: alati/reels
+        env:
+          REELS_JEDNOM: '1'
+          PYTHONUNBUFFERED: '1'
+          HF_HUB_DISABLE_XET: '1'
+        run: REELS_RADNO="$RUNNER_TEMP/radno" python radnik.py
+
+      - name: Obriši kolačiće
+        if: always()
+        run: rm -f "$RUNNER_TEMP/yt-cookies.txt"
