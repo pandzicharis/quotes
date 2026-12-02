@@ -585,7 +585,7 @@ export async function nacrtajPlakat(cv, p, { format = 'objava', stil, autor = 'H
  * Raspored: jedna slika sa svim predavanjima u mjesecu ili periodu, istim
  * rukopisom kao plakat. Gore PREDAVANJA i logo, hafiz desno u pozadini, a
  * dolje naslov perioda i red po predavanju:
- *   15 │ Beč  [zastava] AUSTRIJA
+ *   15 │ BEČ  [zastava] AUSTRIJA
  *  NOV │ Nedjelja · 18:30 h · Bošnjački kulturni centar
  * Kad redovi ne stanu ni smanjeni, slažu se u dvije kolone.
  *
@@ -747,35 +747,49 @@ export async function nacrtajRaspored(cv, lista, {
       c.fillText(String(d), xd, topL + bh + (hB - bh) / 2 + (mb.actualBoundingBoxAscent - mb.actualBoundingBoxDescent) / 2);
       c.textAlign = 'left';
 
-      // grad, pa zastava (van BiH i država, ako stane) u istom redu, ispod dan,
-      // sat i mjesto — zbijeno, u sredini visine lista
+      // grad, pa zastava visoka kao velika slova grada i ime države (i BiH),
+      // u istom redu; ispod dan, sat i mjesto — zbijeno, u sredini visine lista
       const xt = x + dw + U * 2.8 * k, wt = x + kolW - xt;
       const vrhB = yc - visTeksta(o) / 2;
-      const bazaG = vrhB + capG, y1 = vrhB + capG / 2;
+      const bazaG = vrhB + capG;
       const zImg = zastave[p.drzava || 'BA'];
-      const zh = fm * 1.3, zwd = zh * 1.5, zRaz = U * 1.3 * k;
-      const wg = wt - (zImg ? zRaz + zwd : 0);     // zastavi se uvijek ostavi mjesta
-      let fgg = fg;
-      c.font = `700 ${fgg}px ${SANS}`;
+      const zRaz = U * 1.3 * k, imeRaz = U * .8 * k, rz = W * 0.005 * k;
+      c.font = `700 ${fm}px ${SANS}`;
+      const puno = zImg ? imeZemlje(p.drzava || 'BA').toUpperCase() : '';
+      // ime države: puno, pa gušće; BiH u uskoj koloni (dvije kolone) kao „BIH“
+      const varijante = puno ? [[puno, rz], [puno, rz * .3], ...((p.drzava || 'BA') === 'BA' ? [['BIH', rz]] : [])] : [];
       const grad = verzal(p.grad || p.mjesto || '—');
-      while (c.measureText(grad).width > wg && fgg > fg * .75) { fgg *= .95; c.font = `700 ${fgg}px ${SANS}`; }
-      const tg = skrati(c, grad, wg);
+      const sirinaGrada = f => { c.font = `700 ${f}px ${SANS}`; return c.measureText(grad).width; };
+      // mjesto za grad kad se iza njega ostavi zastavi (uvijek) i imenu države
+      const mjestoGrada = (f, wIme) => wt - (zImg ? zRaz + capG * f / fg * 1.5 : 0) - (wIme ? imeRaz + wIme : 0);
+      const smanji = wIme => { let f = fg; while (sirinaGrada(f) > mjestoGrada(f, wIme) && f > fg * .75) f *= .95; return f; };
+      // grad se smije malo smanjiti da stane i ime države; prva varijanta koja stane
+      let ime = '', razIme = rz, wIme = 0, fgg = fg;
+      for (const [t, r] of varijante) {
+        c.font = `700 ${fm}px ${SANS}`;
+        const w = c.measureText(t).width + t.length * r, f = smanji(w);
+        if (sirinaGrada(f) <= mjestoGrada(f, w)) { ime = t; razIme = r; wIme = w; fgg = f; break; }
+      }
+      if (!ime) fgg = smanji(0);
+      c.font = `700 ${fgg}px ${SANS}`;
+      const tg = skrati(c, grad, mjestoGrada(fgg, wIme));
       c.fillStyle = s.ink;
       c.fillText(tg, xt, bazaG);
       if (zImg) {
+        // od osnovne linije do vrha velikih slova grada (i kad je grad smanjen)
+        const zh = capG * fgg / fg, zwd = zh * 1.5, yz = bazaG - zh;
         let xz = xt + c.measureText(tg).width + zRaz;
-        c.font = `700 ${fm}px ${SANS}`;
-        const ime = (p.drzava || 'BA') !== 'BA' ? imeZemlje(p.drzava).toUpperCase() : '';   // BiH: samo zastava
         c.save();
         c.beginPath();
-        c.roundRect ? c.roundRect(xz, y1 - zh / 2, zwd, zh, zh * .18) : c.rect(xz, y1 - zh / 2, zwd, zh);
+        c.roundRect ? c.roundRect(xz, yz, zwd, zh, zh * .14) : c.rect(xz, yz, zwd, zh);
         c.clip();
-        c.drawImage(zImg, xz, y1 - zh / 2, zwd, zh);
+        c.drawImage(zImg, xz, yz, zwd, zh);
         c.restore();
-        xz += zwd + U * .8 * k;
-        if (ime && xz + c.measureText(ime).width + ime.length * W * 0.005 * k <= x + kolW) {
+        xz += zwd + imeRaz;
+        if (ime) {
+          c.font = `700 ${fm}px ${SANS}`;
           c.fillStyle = blijedo(s, .78);
-          razmaknuto(c, ime, xz, y1 + c.measureText('H').actualBoundingBoxAscent / 2, W * 0.005 * k);
+          razmaknuto(c, ime, xz, bazaG - zh / 2 + c.measureText('H').actualBoundingBoxAscent / 2, razIme);
         }
       }
       c.fillStyle = blijedo(s, .72);
