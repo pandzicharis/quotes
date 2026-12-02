@@ -195,7 +195,7 @@ function redPredavanja(p) {
   const d = Number(p.datum.slice(8));
   return `<div class="pred-red" data-uredi="${p.id}">
       <div class="pred-red__datum"><small>${danUSedmici(p.datum).slice(0, 3)}</small><b>${d}</b></div>
-      <div><b>${esc(p.naslov)}</b><span class="sitno">${ikona('i-sat')}${esc(p.vrijeme)} ${ikona('i-mjesto')}<span>${esc([p.grad || p.mjesto, p.drzava !== 'BA' ? imeZemlje(p.drzava) : ''].filter(Boolean).join(', '))}</span>${(p.drzava || 'BA') !== 'BA' ? zastavica(p.drzava) : ''}</span></div>
+      <div><b>${esc(p.naslov)}</b><span class="sitno">${ikona('i-sat')}${esc(p.vrijeme)} ${ikona('i-mjesto')}<span>${esc([p.grad || p.mjesto, p.drzava !== 'BA' ? imeZemlje(p.drzava) : ''].filter(Boolean).join(', '))}</span>${zastavica(p.drzava)}</span></div>
       <div class="red">
         ${p.objavljeno === false ? '<span class="oznaka">Skriveno</span>' : ''}
         ${p.kljuc ? `<button class="tiho ikona-dugme" data-link="${p.id}" title="Kopiraj link — plakat za dijeljenje"><svg class="ik"><use href="#i-link"/></svg></button>` : ''}

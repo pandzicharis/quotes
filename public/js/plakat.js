@@ -597,8 +597,8 @@ export async function nacrtajRaspored(cv, lista, {
 } = {}) {
   const f = PLAKAT_FORMATI.find(x => x.id === format) || PLAKAT_FORMATI[1];
   const s = stilPlakata(stil);
-  // zastava samo van BiH — domaća predavanja su većina, njima ne treba
-  const drzave = [...new Set(lista.map(p => p.drzava).filter(d => d && d !== 'BA'))];
+  // zastava uz svaki grad (i BiH); ime države samo van BiH
+  const drzave = [...new Set(lista.map(p => p.drzava || 'BA'))];
 
   await Promise.all(FONTOVI.map(x => document.fonts?.load(x).catch(() => {})));
   const [znak, foto, mreze, ...slike] = await Promise.all([
@@ -747,12 +747,12 @@ export async function nacrtajRaspored(cv, lista, {
       c.fillText(String(d), xd, topL + bh + (hB - bh) / 2 + (mb.actualBoundingBoxAscent - mb.actualBoundingBoxDescent) / 2);
       c.textAlign = 'left';
 
-      // grad, pa van BiH zastava (i država, ako stane) u istom redu, ispod dan,
+      // grad, pa zastava (van BiH i država, ako stane) u istom redu, ispod dan,
       // sat i mjesto — zbijeno, u sredini visine lista
       const xt = x + dw + U * 2.8 * k, wt = x + kolW - xt;
       const vrhB = yc - visTeksta(o) / 2;
       const bazaG = vrhB + capG, y1 = vrhB + capG / 2;
-      const zImg = zastave[p.drzava];
+      const zImg = zastave[p.drzava || 'BA'];
       const zh = fm * 1.3, zwd = zh * 1.5, zRaz = U * 1.3 * k;
       const wg = wt - (zImg ? zRaz + zwd : 0);     // zastavi se uvijek ostavi mjesta
       let fgg = fg;
@@ -765,7 +765,7 @@ export async function nacrtajRaspored(cv, lista, {
       if (zImg) {
         let xz = xt + c.measureText(tg).width + zRaz;
         c.font = `700 ${fm}px ${SANS}`;
-        const ime = imeZemlje(p.drzava).toUpperCase();   // zastava je samo van BiH
+        const ime = (p.drzava || 'BA') !== 'BA' ? imeZemlje(p.drzava).toUpperCase() : '';   // BiH: samo zastava
         c.save();
         c.beginPath();
         c.roundRect ? c.roundRect(xz, y1 - zh / 2, zwd, zh, zh * .18) : c.rect(xz, y1 - zh / 2, zwd, zh);
