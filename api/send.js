@@ -3,21 +3,21 @@
    x-cron-secret,  Authorization: Bearer  ili  ?secret=
 
      /api/send?nadoknadi=1   poruka dana samo onima koji današnju još nemaju,
-                             pa obavijesti o predavanjima i podsjetnici. Cron
+                             pa podsjetnici za predavanja. Cron
                              ga zove svaki sat preko dana (7–21 h). Poruka dana
                              kreće tek u 10 h po Sarajevu: poziv u 10 h pošalje
                              svima, kasniji dostave ono što je palo ili nije
                              stiglo na red. Pozivi u 7, 8 i 9 h šalju samo
-                             obavijesti o predavanjima.
+                             podsjetnike za predavanja.
      /api/send               poruka dana onima koji je danas još nisu dobili
                              (stari dnevni cron može ostati uz nadoknadu, bez
                              duplikata). Bez dnevnika isporuka — svima, kao ranije.
      /api/send?svima=1       poruka dana SVIMA, i onima koji su je već dobili —
                              samo za probu.
-     /api/send?predavanja=1  SAMO obavijesti o predavanjima (podsjetnik dan
-                             prije onima koji planiraju ići, dovršetak „Novo
-                             predavanje“) — poruku dana nikad ne dira. Za
-                             poseban cron posao, odvojen od poruke dana.
+     /api/send?predavanja=1  SAMO podsjetnik za predavanja — na dan predavanja,
+                             oko 9 h po vremenu mjesta, onima koji planiraju
+                             ići (vidi api/_lib/obavijesti.js). Poruku dana
+                             nikad ne dira. Za poseban cron posao.
 
    Dva slanja nikad ne idu istovremeno (brava, vidi uzmiBravu u baza.js).
 

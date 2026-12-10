@@ -311,8 +311,8 @@ $$('[data-opcija]').forEach(i => i.addEventListener('change', () => { opcije[i.d
 function izForme() {
   const d = Object.fromEntries(new FormData(forma));
   return { ...d, id: urediId || undefined, kljuc: urediKljuc || undefined, stil, opcije: { ...opcije },
-    // novo je uvijek objavljeno; izmjena čuva sakriveno sakrivenim. Obavijest samo uz novo.
-    objavljeno: urediId ? urediObjavljeno : true, obavijest: !urediId && forma.obavijest.checked };
+    // novo je uvijek objavljeno; izmjena čuva sakriveno sakrivenim. Čuvanje ne šalje obavijest.
+    objavljeno: urediId ? urediObjavljeno : true };
 }
 
 /* „Poništi“ vraća formu kakva je bila pri otvaranju: novo — prazna, izmjena —
@@ -337,9 +337,6 @@ function uFormu(p = {}) {
   if (!p.vrijeme) forma.vrijeme.value = '19:00';
   forma.drzava.value = p.drzava || 'BA';
   forma.zona.value = p.zona || zemlja(forma.drzava.value)?.[2] || SARAJEVO;
-  // obavijest samo za novo predavanje; izmjena ne budi telefone — tu su sakrij i obriši
-  forma.obavijest.checked = true;
-  $('#obavijest-red').hidden = !!urediId;
   $('#upravljanje').hidden = !urediId;
   osvjeziSakrij();
   postaviStil(p.stil || 'zelena');
@@ -399,16 +396,13 @@ forma.addEventListener('submit', async e => {
   const dugmad = $$('[data-sacuvaj]');
   dugmad.forEach(b => { b.disabled = true; });
   try {
-    const { predavanje: p, obavijest: push } = await sacuvajPredavanje(izForme(), tajna);
+    const { predavanje: p } = await sacuvajPredavanje(izForme(), tajna);
     zapamtiGrad(p);
     const bilo = urediId;
     lista = lista.filter(x => x.id !== p.id).concat(p);
     crtajSve();
     modal.close();                                       // prvo zatvori — poruka onda ide preko liste
-    const poslano = !push ? ''
-      : push.kasnije ? ' · obavijest kreće najkasnije za sat'
-      : ` · obavijest otišla na ${push.poslano} uređaja`;
-    obavijest(`${bilo ? 'Izmjene su sačuvane' : 'Predavanje je objavljeno'}${poslano}`);
+    obavijest(bilo ? 'Izmjene su sačuvane' : 'Predavanje je objavljeno');
     osvjeziListu();
   } catch (err) {
     obavijest(err.message, true);
@@ -427,7 +421,7 @@ $('#sakrij').addEventListener('click', async () => {
   const b = $('#sakrij');
   b.disabled = true;
   try {
-    const { predavanje: p } = await sacuvajPredavanje({ ...izForme(), objavljeno: !urediObjavljeno, obavijest: false }, tajna);
+    const { predavanje: p } = await sacuvajPredavanje({ ...izForme(), objavljeno: !urediObjavljeno }, tajna);
     lista = lista.filter(x => x.id !== p.id).concat(p);
     crtajSve();
     modal.close();
