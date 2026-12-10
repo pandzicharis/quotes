@@ -254,7 +254,8 @@ export async function ocistiIsporuke(dana = 14) {
 /* ---------- pregled: sažeci slanja i brojači događaja ---------- */
 const TAB_SLANJA = 'slanja';
 const TAB_DOGADJAJI = 'dogadjaji';
-export const KLJUC_OBAVIJESTI = /^(dan:\d{4}-\d{2}-\d{2}|novo:\d{1,16}|podsjetnik:\d{1,16})$/;
+// novo: i podsjetnik: su stare obavijesti — dodir na neku još može stići
+export const KLJUC_OBAVIJESTI = /^(dan:\d{4}-\d{2}-\d{2}|danas:\d{1,16}|novo:\d{1,16}|podsjetnik:\d{1,16})$/;
 const PORUKA = /^poruka:\d{1,6}$/;
 const PREDAVANJE = /^predavanje:\d{1,16}$/;
 
@@ -547,17 +548,12 @@ export async function predavanjePoKljucu(k) {
   return (await r.json())[0] || null;
 }
 
-/** Objavljena predavanja čija je obavijest „Novo“ krenula u zadnja dva dana —
-    nadoknada je dostavlja uređajima koji je još nemaju. */
-export async function predavanjaUObavjestavanju() {
-  const od = new Date(Date.now() - 2 * 86400000).toISOString();
-  return (await zahtjev(`${TAB_PREDAVANJA}?select=${JAVNA_POLJA}&objavljeno=is.true&obavijest_od=gte.${od}`)).json();
-}
-
-/** Objavljena predavanja od danas do za dva dana — kandidati za podsjetnik. */
-export async function predavanjaUskoro() {
-  const dan = d => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
-  return (await zahtjev(`${TAB_PREDAVANJA}?select=${JAVNA_POLJA}&objavljeno=is.true&datum=gte.${dan(-1)}&datum=lte.${dan(2)}`)).json();
+/** Objavljena predavanja od jučer do prekosutra (UTC) — kandidati za
+    podsjetnik na dan predavanja; dan u zoni predavanja provjerava pozivalac.
+    `sada` je zadan samo u simulaciji na testu. */
+export async function predavanjaUskoro(sada = new Date()) {
+  const dan = d => new Date(sada.getTime() + d * 86400000).toISOString().slice(0, 10);
+  return (await zahtjev(`${TAB_PREDAVANJA}?select=${JAVNA_POLJA}&objavljeno=is.true&datum=gte.${dan(-1)}&datum=lte.${dan(1)}`)).json();
 }
 
 /** Prošla predavanja se ne čuvaju: `dana` dana poslije datuma (po Sarajevu)
@@ -570,15 +566,6 @@ export async function obrisiProslaPredavanja(dana = 2) {
   const danas = `${x.year}-${x.month}-${x.day}`;
   const granica = new Date(Date.parse(`${danas}T12:00:00Z`) - dana * 86400000).toISOString().slice(0, 10);
   await zahtjev(`${TAB_PREDAVANJA}?datum=lt.${granica}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
-}
-
-/** Bilježi kad je krenula obavijest „Novo“ — samo prvi put. */
-export async function oznaciObavijest(id) {
-  await zahtjev(`${TAB_PREDAVANJA}?id=eq.${Number(id)}&obavijest_od=is.null`, {
-    method: 'PATCH',
-    headers: { Prefer: 'return=minimal' },
-    body: JSON.stringify({ obavijest_od: new Date().toISOString() }),
-  });
 }
 
 export async function dodajPredavanje(p) {

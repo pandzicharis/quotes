@@ -53,7 +53,7 @@ const pracena = () => cita(PRACENA, []);
 const prati = id => pracena().includes(id);
 
 /* Izbor obavijesti i praćena predavanja idu serveru uz push pretplatu — po
-   njima zna kome šalje „Novo predavanje“, a kome podsjetnik dan prije. Bez
+   njima zna kome šalje podsjetnik na dan predavanja (oko 9 h). Bez
    pretplate (podsjetnik isključen) sve ostaje na uređaju i ide uz sljedeću. */
 async function javiServeru() {
   try {
@@ -84,7 +84,7 @@ function prebaciPracenje(p) {
   const dozvola = 'Notification' in window && Notification.permission === 'granted';
   app.poruka(!obavijestiUkljucene() ? 'Planiraš ići — za podsjetnik uključi obavijesti za predavanja'
     : !dozvola ? 'Planiraš ići — za podsjetnik uključi podsjetnik u postavkama'
-    : 'Planiraš ići — podsjetnik stiže dan prije', 'i-zvijezda-f');
+    : 'Planiraš ići — podsjetnik stiže na dan predavanja', 'i-zvijezda-f');
 }
 
 /** Koliko nadolazećih predavanja korisnik prati. */
@@ -198,7 +198,7 @@ function napraviKostur() {
         <div class="modal__nas">
           <span class="modal__ikona"><svg><use href="#i-mjesto"/></svg></span>
           <div class="modal__naslov"><small>Predavanje</small><h3 id="pr-grad">Predavanje</h3></div>
-          <button class="icon-btn pr-prati" id="pr-prati" data-prati="" aria-pressed="false" title="Planiram ići — podsjetnik dan prije"><svg><use href="#i-zvijezda"/></svg></button>
+          <button class="icon-btn pr-prati" id="pr-prati" data-prati="" aria-pressed="false" title="Planiram ići — podsjetnik na dan predavanja"><svg><use href="#i-zvijezda"/></svg></button>
           <button class="icon-btn" data-zatvori aria-label="Zatvori"><svg><use href="#i-x"/></svg></button>
         </div>
         <div class="modal__telo">
@@ -311,7 +311,7 @@ function napraviPostavku() {
   $('#r-notif')?.insertAdjacentHTML('afterend', `
     <button class="red" id="r-pred-notif">
       <span class="red__ikona"><svg><use href="#i-kalendar"/></svg></span>
-      <span class="red__telo"><b>Obavijesti za predavanja</b><span>Svako novo predavanje i podsjetnik dan prije za ona na koja planiraš ići</span></span>
+      <span class="red__telo"><b>Obavijesti za predavanja</b><span>Podsjetnik ujutro na dan predavanja na koje planiraš ići</span></span>
       <span class="red__kraj"><span class="prekidac" id="p-pred-notif" role="switch" aria-checked="true"></span></span>
     </button>`);
   // razvojna alatka, kao „Ponovi uvod“: splash novih predavanja kakav vidi korisnik
@@ -587,7 +587,7 @@ function crtajKalendar() {
   if (kalPrikaz === 'pracena') {
     const html = prikazKalendara(sljedeca().filter(p => prati(p.id)));
     $('#kal-telo').innerHTML = html || `<div class="kal-prazno">${ikona('i-zvijezda')}
-      <p>Još nema predavanja na koja planiraš ići.<br>Dodirni zvjezdicu na predavanju — podsjetnik stiže dan prije.</p></div>`;
+      <p>Još nema predavanja na koja planiraš ići.<br>Dodirni zvjezdicu na predavanju — podsjetnik stiže na dan predavanja.</p></div>`;
     crtajPlakateKalendara();
     return;
   }

@@ -10,20 +10,14 @@
      DELETE ?id=…        brisanje                      (admin)                */
 import { ovlascenAdmin, odbijAdmin } from './_lib/auth.js';
 import { ics } from '../public/js/predavanja-jezgro.js';
-import { citajTijelo, postaviVapid, vapidSpreman } from './_lib/push.js';
-import { obavijestiONovom } from './_lib/obavijesti.js';
+import { citajTijelo } from './_lib/push.js';
 import {
   bazaSpremna, listaPredavanja, predavanjePoKljucu, dodajPredavanje, izmijeniPredavanje, obrisiPredavanje,
 } from './_lib/baza.js';
 
-/* Push „Novo predavanje“ svima koji ga nisu isključili. Uključuje se tek s
-   PREDAVANJA_PUSH=1 — dok je modul u aplikaciji iza zastavice, korisnici ne
-   smiju dobijati obavijest o nečemu što ne vide.
-
-   Odavde se šalje koliko stane u kratak rok, da admin brzo dobije odgovor;
-   ostatak (i sve što padne) dostavi cron kroz /api/send?nadoknadi=1. Rok je
-   kratak i zato što posljednje slanje pred rok može trajati još ~25 s, a sve
-   mora stati u maxDuration od 60 s. */
+/* Dodavanje i izmjena predavanja ne šalju nikakvu obavijest. Jedina je
+   podsjetnik na dan predavanja onima koji planiraju ići (cron, vidi
+   api/_lib/obavijesti.js). */
 /** 'YYYY-MM-DDTHH:MM' sada, u zoni predavanja. */
 function sadaUZoni(zona) {
   const d = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
@@ -33,15 +27,8 @@ function sadaUZoni(zona) {
   return `${d.year}-${d.month}-${d.day}T${d.hour}:${d.minute}`;
 }
 /* Predavanje čiji je početak prošao aplikacija ne prikazuje, a cron ga
-   briše — za njega nema ni dodavanja ni obavijesti „Novo“. */
+   briše — takvo se ne dodaje. */
 const vecPoceo = p => `${p.datum}T${p.vrijeme}` < sadaUZoni(p.zona);
-
-async function obavijesti(p) {
-  if (process.env.PREDAVANJA_PUSH !== '1' || !vapidSpreman() || !p.objavljeno || vecPoceo(p)) return null;
-  postaviVapid();
-  const r = await obavijestiONovom(p, { rokMs: 15_000 });
-  return r.kasnije ? { kasnije: r.kasnije } : { poslano: r.poslano, palo: r.palo };
-}
 
 const OPCIJE = ['hidzri'];
 const TEKST = { naslov: 200, podnaslov: 200, vrijeme_opis: 80, organizator: 200, mjesto: 200, adresa: 300, grad: 120, opis: 4000, link: 500 };
@@ -98,7 +85,7 @@ export default async function handler(req, res) {
       if (sve && !ovlascenAdmin(req)) return odbijAdmin(res);
       /* Samo 5 s na CDN-u i bez posluživanja zastarjelog: novo predavanje je u
          aplikaciji odmah po dodavanju (ponuda pri otvaranju, box). CDN i dalje
-         upija navalu kad obavijest ode svima — baza dobije najviše jedan upit
+         upija navalu kad stigne podsjetnik — baza dobije najviše jedan upit
          u 5 s po regiji. */
       res.setHeader('Cache-Control', sve
         ? 'no-store'
@@ -122,13 +109,7 @@ export default async function handler(req, res) {
       }
       const red = novo ? await dodajPredavanje(p) : await izmijeniPredavanje(id, p);
       if (!red) return res.status(404).json({ greska: 'Predavanje ne postoji' });
-      /* Obavijest ide samo za novo predavanje, i samo kad je admin traži
-         (prekidač „Pošalji obavijest“). Izmjena nikad ne budi telefone. */
-      let obavijest = null;
-      if (novo && tijelo?.obavijest === true) {
-        try { obavijest = await obavijesti(red); } catch { /* predavanje je sačuvano; cron dovršava */ }
-      }
-      return res.status(novo ? 201 : 200).json({ predavanje: red, obavijest });
+      return res.status(novo ? 201 : 200).json({ predavanje: red });
     }
 
     res.setHeader('Allow', 'GET, POST, PUT, DELETE');
