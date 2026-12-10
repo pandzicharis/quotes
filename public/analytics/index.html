@@ -176,7 +176,7 @@ function primjer() {
   }
   obavijesti.splice(2, 0, { kljuc: 'novo:1', naslov: 'Učvrsti svoje srce', pretplata: 1720, dostavljeno: 1716, stiglo: 1590, otvorilo: 402,
     pozivi: [{ kad: new Date(sada - 2 * 864e5).toISOString(), nacin: 'slanje', poslano: 1716, palo: 4, preskoceno: 0, greske: { 410: { broj: 4 } }, trajanjeMs: 7100 }] });
-  obavijesti.splice(1, 0, { kljuc: 'podsjetnik:1', naslov: 'Učvrsti svoje srce', pretplata: 213, dostavljeno: 213, stiglo: 201, otvorilo: 88,
+  obavijesti.splice(1, 0, { kljuc: 'danas:1', naslov: 'Učvrsti svoje srce', pretplata: 213, dostavljeno: 213, stiglo: 201, otvorilo: 88,
     pozivi: [{ kad: new Date(sada - 864e5).toISOString(), nacin: 'nadoknada', poslano: 213, palo: 0, preskoceno: 0, greske: {}, trajanjeMs: 1300 }] });
   for (const [id, n] of [[1, 640], [2, 310], [3, 120]]) {
     dog(danS(), 'pregled', `predavanje:${id}`, n);

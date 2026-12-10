@@ -84,14 +84,15 @@ revoke all on public.predavanja from anon, authenticated;
 alter table public.predavanja add column if not exists obavijest_od timestamptz;
 
 -- `pracena`: predavanja koja uređaj prati (zvjezdica u aplikaciji) — za njih
--- stiže podsjetnik dan prije.
+-- stiže podsjetnik na dan predavanja (oko 9 h po vremenu mjesta).
 alter table public.pretplate add column if not exists pracena bigint[] not null default '{}';
 create index if not exists pretplate_pracena on public.pretplate using gin (pracena);
 
 -- ---------- dnevnik isporuka ----------
 -- Jedan red = jedna obavijest koja je stigla do push servisa za jedan uređaj.
 -- `kljuc` kaže koja: 'dan:2026-10-29' (poruka dana), 'novo:12' (novo
--- predavanje), 'podsjetnik:12' (dan prije praćenog). Po njemu nadoknada šalje
+-- predavanje), 'danas:12' (podsjetnik na dan praćenog; stari 'podsjetnik:12'
+-- je bio dan prije). Po njemu nadoknada šalje
 -- samo onima koji je još nemaju — svaki poziv crona dovršava ono što je
 -- prethodni propustio, a niko je ne dobije dvaput. Stari redovi se brišu sami
 -- (vidi api/send.js).
@@ -120,7 +121,7 @@ grant select, insert, update, delete on public.isporuke to service_role;
 -- obavijest do tada ukupno stiglo (`dostavljeno`), šta je palo i zašto.
 create table if not exists public.slanja (
   id            bigint      generated always as identity primary key,
-  kljuc         text        not null,            -- 'dan:2026-10-29', 'novo:12', 'podsjetnik:12'
+  kljuc         text        not null,            -- 'dan:2026-10-29', 'novo:12', 'danas:12'
   nacin         text        not null,            -- 'slanje' (prvi poziv) ili 'nadoknada'
   pretplata     integer     not null default 0,  -- kome je obavijest namijenjena
   dostavljeno   integer     not null default 0,  -- ukupno stiglo do push servisa, sa ranijim pozivima
