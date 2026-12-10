@@ -95,7 +95,7 @@
     <img id="znak" src="/assets/brand/ammar_basic_logo_w_m_1.png" alt="">
     <div class="nad">Poruka dana</div>
     <h1>Grafike za objavu</h1>
-    <p>Poruka dana i predavanja — objava za feed i story za Instagram i Facebook, u zelenoj i bijeloj verziji. Slike su u punoj rezoluciji.</p>
+    <p>Poruka dana, predavanja i brojevi — objava za feed i story za Instagram i Facebook, u zelenoj i bijeloj verziji. Slike su u punoj rezoluciji.</p>
     <div class="izbor" role="group" aria-label="Verzija">
       <button type="button" data-t="zelena" aria-pressed="true"><i style="background:#163023"></i>Zelena</button>
       <button type="button" data-t="bijela" aria-pressed="false"><i style="background:#F4EEE1"></i>Bijela</button>
@@ -111,6 +111,10 @@
     <div class="skup__nas"><span>Predavanja</span><i></i></div>
     <div class="mreza"></div>
   </section>
+  <section class="skup" data-g="brojevi">
+    <div class="skup__nas"><span>Brojevi · dva mjeseca</span><i></i></div>
+    <div class="mreza"></div>
+  </section>
 
   <footer>
     Aplikacija: <a href="/">porukadana.ammarbasic.ba</a>
@@ -119,8 +123,8 @@
 
 <script>
   /* oznaka izvoza — scripts/promo.sh je mijenja, da preglednik ne drži stare slike */
-  const V = '202611151010';
-  // ime fajla: skup (poruka-dana, predavanja) · format · verzija
+  const V = '202612100906';
+  // ime fajla: skup (poruka-dana, predavanja, brojevi) · format · verzija
   const ime = (k, t) => `${k.closest('.skup').dataset.g}-${k.dataset.f}-${t}`;
   let tema = 'zelena';
 

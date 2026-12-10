@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="bs" data-tema="tamna">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Poruka dana · brojevi</title>
+<!--
+  Grafika „brojevi“: koliko je poruka otišlo od 14. oktobra 2026, kada je
+  aplikaciju za dva dana instaliralo skoro 900 ljudi. Isti okvir, ambijent,
+  znak i zlatno dugme kao ostale grafike (index.html pored).
+
+    /_promo/brojevi.html?f=objava   1080×1350
+    /_promo/brojevi.html?f=story    1080×1920
+    &t=bijela                       dnevna tema umjesto noćne
+
+  Brojevi su iz produkcijske baze, stanje 10. 12. 2026. ujutro (prije slanja u 10 h):
+  - poruke: 40.091 dostavljeno po zapisima `slanja` (16. 11. – 9. 12.) +
+    30.392 za 14. 10. – 15. 11. (tada se nije bilježilo: broj sadašnjih
+    pretplata napravljenih prije tog dana — donja granica, odjavljeni se ne
+    vide) = 70.483 → „70.000+“
+  - instalacije: tabela `instalacije` (jedan red po uređaju), 2.566
+  - pretplate: 1.691 (/api/status)
+  - `dogadjaji` (čuvaju se 8 dana), 3. – 9. 12.: aplikacija 4.924 (≈ 703
+    dnevno), dijeljenje 213, sačuvano 502
+  - zemlje: Vercel Web Analytics, posjetioci zadnjih 30 dana (Hobby plan ne
+    pamti duže): 31 zemlja → „30+“; zastave su prvih 13 po broju posjetilaca
+    (BA 65 %, DE 13 %, AT 4 %, SI 3 %, RS 3 %, SE, CH, HR 2 % …)
+  Na grafici su brojevi zaokruženi naniže, s „+“; na osi su samo mjeseci.
+  Ne objavljuje se (.vercelignore).
+-->
+<script>
+  document.documentElement.dataset.tema =
+    new URLSearchParams(location.search).get('t') === 'bijela' ? 'svijetla' : 'tamna';
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Sans:wght@400;500;600;700&family=Playfair+Display:wght@700;900&display=swap">
+<link rel="stylesheet" href="/css/app.css">
+<style>
+  html, body { width: 1080px; overflow: hidden; }
+  body { position: relative; height: 1350px; min-height: 0; transition: none; }
+  body.story { height: 1920px; }
+  body > :not(.ambient) { z-index: 1; }
+
+  .okvir { position: absolute; inset: 34px; pointer-events: none; border: 1px solid var(--line); }
+  .ugao { position: absolute; width: 58px; height: 58px; color: var(--gold); opacity: .45; pointer-events: none; }
+  .ugao svg { width: 100%; height: 100%; display: block; }
+  .ugao--1 { top: 24px; left: 24px; }
+  .ugao--2 { top: 24px; right: 24px; transform: scaleX(-1); }
+  .ugao--3 { bottom: 24px; left: 24px; transform: scaleY(-1); }
+  .ugao--4 { bottom: 24px; right: 24px; transform: scale(-1, -1); }
+  .sjaj { position: absolute; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(closest-side, var(--glow), transparent); }
+
+  .logo { position: absolute; height: 58px; }
+  .nad {
+    font-size: 15px; font-weight: 700; letter-spacing: .34em; text-transform: uppercase; color: var(--gold);
+    display: flex; align-items: center; gap: 16px;
+  }
+  .nad::before { content: ''; width: 34px; height: 1px; background: currentColor; opacity: .7; }
+
+  .broj { font-family: var(--serif); font-variant-numeric: lining-nums; font-feature-settings: 'lnum'; }
+  .glavni {
+    margin: 10px 0 0; font-size: 232px; line-height: .86; font-weight: 400; letter-spacing: -.03em;
+    background: linear-gradient(170deg, var(--brand-gold-l), var(--gold) 70%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: var(--zlato-filter);
+  }
+  .glavni sup { font-size: .42em; vertical-align: .95em; margin-left: .04em; letter-spacing: 0; }
+  .pod {
+    margin: 18px 0 0; font-family: var(--serif); font-style: italic; font-size: 46px; line-height: 1.12;
+    color: var(--ink); text-wrap: balance;
+  }
+  .pod em { font-style: italic; color: var(--navod); }
+
+  /* kartica s krivuljom instalacija — kao kartica u aplikaciji */
+  .graf {
+    position: absolute; border: 1px solid var(--line); border-radius: 26px; padding: 26px 30px 20px;
+    background: linear-gradient(170deg, color-mix(in srgb, var(--gold) 9%, var(--surface)), var(--surface) 55%);
+    box-shadow: var(--shadow);
+  }
+  .graf__vrh { display: flex; align-items: baseline; justify-content: space-between; }
+  .graf__nas { font-size: 14px; font-weight: 700; letter-spacing: .26em; text-transform: uppercase; color: var(--gold); }
+  .graf__nas small { display: block; margin-top: 8px; font-size: 18px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--ink-soft); }
+  .graf__broj { font-size: 74px; line-height: 1; color: var(--ink); }
+  .graf svg { display: block; width: 100%; margin-top: 10px; overflow: visible; }
+  .os { position: relative; height: 22px; margin-top: 12px; font-size: 15px; font-weight: 600; color: var(--ink-mute); letter-spacing: .2em; text-transform: uppercase; }
+  .os span { position: absolute; top: 0; padding-left: 12px; border-left: 1px solid var(--line); line-height: 22px; }
+  .os span:first-child { padding-left: 0; border-left: 0; }
+  /* zastave zemalja iz kojih nas prate — red na dnu kartice */
+  .zemlje {
+    display: flex; align-items: center; justify-content: space-between; gap: 24px;
+    margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line);
+  }
+  .zemlje__tekst { font-family: var(--serif); font-style: italic; font-size: 30px; line-height: 1; color: var(--ink); white-space: nowrap; }
+  .zemlje__tekst em { font-style: italic; color: var(--navod); }
+  .zastave { display: flex; padding-left: 10px; }
+  .zastave img {
+    width: 44px; height: 44px; margin-left: -8px; border-radius: 50%; object-fit: cover;
+    border: 1px solid var(--line); box-shadow: 0 0 0 3px var(--surface);
+  }
+
+  .stat sup, .graf__broj sup { font-size: .5em; vertical-align: .7em; margin-left: .03em; color: var(--gold); }
+
+  .stat { display: grid; gap: 0; position: absolute; }
+  .stat > div { padding: 4px 26px; border-left: 1px solid var(--line); }
+  .stat > div:first-child { border-left: 0; padding-left: 0; }
+  .stat b { display: block; font-size: 70px; line-height: 1; font-weight: 500; color: var(--ink); }
+  .stat span { display: block; margin-top: 10px; font-size: 20px; line-height: 1.35; color: var(--ink-soft); }
+
+  .hvala { position: absolute; margin: 0; font-family: var(--serif); font-style: italic; font-size: 38px; color: var(--ink-soft); }
+  .hvala em { color: var(--navod); }
+
+  .poziv { position: absolute; }
+  .poziv__nad { font-size: 14px; font-weight: 700; letter-spacing: .3em; text-transform: uppercase; color: var(--gold); }
+  .poziv__nad i { font-style: normal; opacity: .6; }
+  .adresa.btn {
+    margin-top: 16px; padding: 20px 30px 20px 32px; border-radius: 16px; gap: 18px;
+    font-size: 30px; font-weight: 600; letter-spacing: -.005em; text-transform: none;
+    box-shadow: 0 18px 40px -16px var(--glow), inset 0 1px 0 rgba(255,255,255,.35);
+  }
+  .adresa.btn svg { width: 26px; height: 26px; }
+  .platforme { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+  .cip {
+    display: inline-flex; align-items: center; gap: 9px; height: 46px; padding: 0 18px 0 15px;
+    border-radius: 999px; border: 1px solid var(--line); background: var(--surface);
+    font-size: 18px; font-weight: 500; color: var(--ink);
+  }
+  .cip svg { width: 20px; height: 20px; fill: currentColor; }
+
+  /* ---------- objava 4:5 ---------- */
+  .objava .logo { left: 72px; top: 72px; }
+  .objava .tekst { position: absolute; left: 72px; top: 178px; right: 72px; }
+  .objava .graf { left: 72px; right: 72px; top: 510px; }
+  .objava .graf svg { height: 100px; }
+  .objava .stat { left: 72px; right: 72px; top: 924px; grid-template-columns: repeat(3, 1fr); }
+  .objava .stat b { font-size: 64px; }
+  .objava .stat span { font-size: 19px; }
+  .objava .hvala { display: none; }
+  .objava .poziv { left: 72px; top: 1100px; }
+  .objava .platforme { position: absolute; right: -458px; top: 46px; margin: 0; flex-direction: column; align-items: stretch; gap: 10px; }
+
+  /* ---------- story 9:16 ---------- */
+  .story .logo { left: 50%; top: 150px; translate: -50% 0; height: 62px; }
+  .story .tekst { position: absolute; left: 0; right: 0; top: 296px; text-align: center; }
+  .story .nad { justify-content: center; }
+  .story .nad::after { content: ''; width: 34px; height: 1px; background: currentColor; opacity: .7; }
+  .story .glavni { font-size: 268px; margin-top: 18px; }
+  .story .pod { max-width: 820px; margin: 22px auto 0; font-size: 50px; }
+  .story .graf { left: 96px; right: 96px; top: 690px; }
+  .story .graf svg { height: 140px; }
+  .story .stat { left: 96px; right: 96px; top: 1138px; grid-template-columns: repeat(2, 1fr); row-gap: 34px; }
+  .story .stat b { font-size: 64px; }
+  .story .stat > div:nth-child(3) { border-left: 0; padding-left: 0; }
+  .story .hvala { left: 0; right: 0; top: 1408px; text-align: center; }
+  .story .poziv { left: 0; right: 0; top: 1478px; text-align: center; }
+  .story .platforme { justify-content: center; }
+</style>
+</head>
+<body>
+<div class="ambient" aria-hidden="true">
+  <div class="ambient__glow"></div>
+  <div class="ambient__zraka"></div>
+  <div class="ambient__uzorak"></div>
+</div>
+
+<div class="okvir"></div>
+<i class="ugao ugao--1"></i><i class="ugao ugao--2"></i><i class="ugao ugao--3"></i><i class="ugao ugao--4"></i>
+<div class="sjaj" id="sjaj"></div>
+
+<img class="logo" id="logo" src="/assets/brand/ammar_basic_logo_w_1.png" alt="Ammar Bašić">
+
+<div class="tekst">
+  <div class="nad">Dva mjeseca Poruke dana</div>
+  <div class="glavni broj">70.000<sup>+</sup></div>
+  <p class="pod">poruka stiglo je <em>na vaše telefone.</em></p>
+</div>
+
+<div class="graf">
+  <div class="graf__vrh">
+    <div class="graf__nas">Instalacije<small>500+ već prvog dana</small></div>
+    <div class="graf__broj broj">2.500<sup>+</sup></div>
+  </div>
+  <svg id="krivulja" preserveAspectRatio="none"></svg>
+  <div class="os"><span style="left:0">Oktobar</span><span style="left:32.76%">Novembar</span><span style="left:84.48%">Decembar</span></div>
+  <div class="zemlje">
+    <div class="zemlje__tekst">Pratite nas iz <em>30+ zemalja</em></div>
+    <div class="zastave" id="zastave"></div>
+  </div>
+</div>
+
+<div class="stat">
+  <div><b class="broj">1.600<sup>+</sup></b><span>telefona svako jutro dobije poruku u 10 h</span></div>
+  <div><b class="broj">700<sup>+</sup></b><span>ljudi otvori aplikaciju svaki dan</span></div>
+  <div><b class="broj">200<sup>+</sup></b><span>puta je poruka podijeljena samo ove sedmice</span></div>
+  <div class="samo-story"><b class="broj">500<sup>+</sup></b><span>poruke sačuvane ove sedmice</span></div>
+</div>
+
+<p class="hvala">Hvala što <em>dijelite dobro.</em></p>
+
+<div class="poziv">
+  <div class="poziv__nad">Instaliraj i ti <i>·</i> besplatno</div>
+  <div class="adresa btn btn--zlatno">porukadana.ammarbasic.ba
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+  </div>
+  <div class="platforme">
+    <span class="cip"><svg viewBox="0 0 24 24"><path d="M16.37 12.6c-.02-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.62-1.7-3.18-1.73-1.35-.14-2.64.8-3.33.8-.69 0-1.74-.78-2.87-.76-1.47.02-2.83.86-3.59 2.18-1.53 2.66-.39 6.6 1.1 8.76.73 1.06 1.6 2.24 2.73 2.2 1.1-.04 1.51-.71 2.84-.71 1.32 0 1.7.71 2.86.69 1.18-.02 1.93-1.07 2.65-2.13.84-1.22 1.18-2.41 1.2-2.47-.03-.01-2.3-.88-2.32-3.5zM14.2 6.13c.6-.73 1.01-1.75.9-2.76-.87.04-1.92.58-2.54 1.31-.56.64-1.05 1.67-.92 2.66.97.08 1.96-.49 2.56-1.21z"/></svg>iPhone</span>
+    <span class="cip"><svg viewBox="0 0 24 24"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22A11.4 11.4 0 0 0 12 8.1c-1.78 0-3.47.38-4.92 1.04L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48C3.35 11.12 1.3 14.2 1 17.8h22c-.3-3.6-2.35-6.68-5.4-8.32zM7 15.25a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm10 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg>Android</span>
+  </div>
+</div>
+
+<script>
+  const q = new URLSearchParams(location.search);
+  const f = q.get('f') === 'story' ? 'story' : 'objava';
+  const tema = document.documentElement.dataset.tema;
+  document.body.classList.add(f);
+  if (f === 'objava') document.querySelector('.samo-story').remove();
+  document.getElementById('logo').src = `/assets/brand/ammar_basic_logo_${tema === 'svijetla' ? 'b' : 'w'}_1.png`;
+
+  const ugao = '<svg viewBox="0 0 46 46"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M1.6 32V11.6A10 10 0 0 1 11.6 1.6H32" stroke-width="1.3"/><path d="M8.6 34V16.4a7.8 7.8 0 0 1 7.8-7.8H34" stroke-width="1" opacity=".45"/></g></svg>';
+  document.querySelectorAll('.ugao').forEach(u => { u.innerHTML = ugao; });
+
+  // po broju posjetilaca (Vercel, 30 dana); samo zemlje koje imaju zastavu u /assets/zastave
+  document.getElementById('zastave').innerHTML =
+    ['ba', 'de', 'at', 'si', 'rs', 'se', 'ch', 'hr', 'me', 'us', 'it', 'nl', 'gb']
+      .map(z => `<img src="/assets/zastave/${z}.png" alt="">`).join('');
+
+  const sjaj = document.getElementById('sjaj');
+  Object.assign(sjaj.style, f === 'story'
+    ? { left: '90px', top: '220px', width: '900px', height: '760px' }
+    : { left: '-80px', top: '80px', width: '900px', height: '620px' });
+
+  /* instalacije ukupno, po danu od 13. 10. (dan prije ekspanzije) do danas —
+     tabela `instalacije`, dani bez reda nose prethodni zbir */
+  const ZBIR = { '10-13': 11, '10-14': 528, '10-15': 893, '10-16': 948, '10-17': 993, '10-18': 1016, '10-19': 1083,
+    '10-20': 1135, '10-21': 1157, '10-22': 1171, '10-23': 1186, '10-24': 1202, '10-25': 1213, '10-26': 1226,
+    '10-27': 1237, '10-28': 1245, '10-29': 1251, '10-30': 1258, '10-31': 1381, '11-01': 1422, '11-02': 1462,
+    '11-03': 1503, '11-04': 1516, '11-05': 1636, '11-06': 1756, '11-07': 1775, '11-08': 1800, '11-09': 1815,
+    '11-10': 1861, '11-11': 1877, '11-12': 2007, '11-13': 2063, '11-14': 2077, '11-15': 2202, '11-16': 2258,
+    '11-17': 2266, '11-18': 2276, '11-19': 2293, '11-20': 2317, '11-21': 2332, '11-22': 2352, '11-23': 2367,
+    '11-24': 2384, '11-25': 2391, '11-26': 2403, '11-27': 2416, '11-28': 2432, '11-29': 2447, '11-30': 2462,
+    '12-01': 2478, '12-02': 2488, '12-03': 2495, '12-04': 2503, '12-05': 2516, '12-06': 2526, '12-07': 2538,
+    '12-08': 2552, '12-09': 2561, '12-10': 2566 };
+  const v = Object.values(ZBIR);
+  const svg = document.getElementById('krivulja');
+  const W = 1000, H = 200, MAX = 2700;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const t = v.map((y, i) => [i / (v.length - 1) * W, H - y / MAX * H]);
+  const linija = t.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('');
+  const [kx, ky] = t[t.length - 1];
+  svg.innerHTML = `
+    <defs><linearGradient id="pod" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="var(--gold)" stop-opacity=".38"/>
+      <stop offset="1" stop-color="var(--gold)" stop-opacity="0"/></linearGradient></defs>
+    ${[19, 49].map(i => `<line y1="0" y2="${H}" x1="${i / (v.length - 1) * W}" x2="${i / (v.length - 1) * W}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>`).join('')}
+    ${[.25, .5, .75].map(p => `<line x1="0" x2="${W}" y1="${H * p}" y2="${H * p}" stroke="var(--line)" stroke-dasharray="4 8" vector-effect="non-scaling-stroke"/>`).join('')}
+    <path d="${linija}L${W} ${H}L0 ${H}Z" fill="url(#pod)"/>
+    <path d="${linija}" fill="none" stroke="var(--gold)" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+  // završna tačka kao HTML krug — u SVG-u bez proporcija bila bi elipsa
+  const tacka = document.createElement('i');
+  Object.assign(tacka.style, { position: 'absolute', width: '18px', height: '18px', borderRadius: '50%',
+    background: 'var(--gold)', boxShadow: '0 0 0 7px color-mix(in srgb, var(--gold) 25%, transparent)', translate: '-50% -50%' });
+  svg.after(tacka);
+  const k = document.querySelector('.graf'), r = svg.getBoundingClientRect(), kr = k.getBoundingClientRect();
+  tacka.style.left = `${r.left - kr.left + kx / W * r.width}px`;
+  tacka.style.top = `${r.top - kr.top + ky / H * r.height}px`;
+</script>
+</body>
+</html>

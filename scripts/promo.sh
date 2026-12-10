@@ -31,5 +31,11 @@ shot predavanja-objava-zelena  1080 1350 '/_promo/?f=objava&g=predavanja'
 shot predavanja-objava-bijela  1080 1350 '/_promo/?f=objava&g=predavanja&t=bijela'
 shot predavanja-story-zelena   1080 1920 '/_promo/?f=story&g=predavanja'
 shot predavanja-story-bijela   1080 1920 '/_promo/?f=story&g=predavanja&t=bijela'
+
+# brojevi od 14. 10. 2026. (zakucani u public/_promo/brojevi.html)
+shot brojevi-objava-zelena     1080 1350 '/_promo/brojevi.html?f=objava'
+shot brojevi-objava-bijela     1080 1350 '/_promo/brojevi.html?f=objava&t=bijela'
+shot brojevi-story-zelena      1080 1920 '/_promo/brojevi.html?f=story'
+shot brojevi-story-bijela      1080 1920 '/_promo/brojevi.html?f=story&t=bijela'
 # nova oznaka na stranici /grafike — preglednik tako ne prikazuje stare slike iz keša
 sed -i '' "s/const V = '[^']*';/const V = '$(date +%Y%m%d%H%M)';/" "$OUT/index.html"
