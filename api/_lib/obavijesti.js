@@ -1,20 +1,39 @@
-/* Obavijest o predavanju: samo podsjetnik NA DAN predavanja, oko 9 h po
-   vremenu mjesta, i samo onima koji planiraju ići. Ništa unaprijed i ništa
-   pri dodavanju ili izmjeni u adminu. Šalje je cron (/api/send?predavanja=1
-   i ?nadoknadi=1).
+/* Obavijesti o predavanjima:
+     „Novo predavanje“ — svima koji ga nisu isključili, odmah kad se predavanje
+       doda u adminu (prekidač „Pošalji obavijest“);
+     podsjetnik NA DAN predavanja — oko 9 h po vremenu mjesta, samo onima koji
+       planiraju ići. Šalje ga cron (/api/send?predavanja=1 i ?nadoknadi=1).
 
-   Sve ide kroz dnevnik isporuka (`isporuke`, ključ 'danas:<id>'): uređaj
-   koji je podsjetnik već dobio ne dobija ga opet, a onaj do kojeg nije
-   stigao — dobije ga u sljedećem pozivu, dok traje jutro (do 12 h). */
+   Sve ide kroz dnevnik isporuka (`isporuke`, ključ 'novo:<id>' odnosno
+   'danas:<id>'): uređaj koji je obavijest već dobio ne dobija je opet.
+   Cron dovršava „Novo“ samo uređajima koji su bili prijavljeni kad je
+   obavijest krenula — nova pretplata ne dobija najave od prije (ranije su
+   nove pretplate u 7 h dobijale „Novo“ za sva predavanja iz zadnja dva dana). */
 import { razasalji } from './push.js';
 import {
   svePretplate, kojiNemaju, skiniPretplate, zabiljeziIsporuke, zabiljeziSlanje,
-  predavanjaUskoro,
+  predavanjaUObavjestavanju, predavanjaUskoro, oznaciObavijest, uzmiBravu, pustiBravu,
 } from './baza.js';
+
+const MJESECI = ['januar', 'februar', 'mart', 'april', 'maj', 'juni',
+                 'juli', 'august', 'septembar', 'oktobar', 'novembar', 'decembar'];
 
 const ZAJEDNICKO = { icon: '/assets/icons/icon-192.png', badge: '/assets/icons/badge-96.png' };
 const kad = p => `${p.vrijeme} h${p.vrijeme_opis ? ` (${p.vrijeme_opis})` : ''}`;
 const gdje = p => [p.mjesto, p.grad].filter(Boolean).join(', ');
+
+export function sadrzajNovog(p) {
+  const [, m, d] = p.datum.split('-').map(Number);
+  return {
+    ...ZAJEDNICKO,
+    title: 'Novo predavanje',
+    body: `${p.naslov} — ${d}. ${MJESECI[m - 1]} u ${kad(p)}${p.grad ? `, ${p.grad}` : ''}`,
+    tag: `predavanje-${p.id}`,
+    kljuc: `novo:${p.id}`,
+    url: `/?predavanje=${p.id}`,
+    akcija: 'Pogledaj predavanje',
+  };
+}
 
 export function sadrzajPodsjetnika(p) {
   return {
@@ -66,6 +85,27 @@ export async function dostavi(kljuc, filter, sadrzaj, opcije = {}, nacin = 'nado
   return { kljuc, vec: dobilo, ...r, mrtve: r.mrtve.length };
 }
 
+/** „Novo predavanje“ svima koji ga nisu isključili, iz admina. Prvo se
+    zabilježi da je obavijest krenula — i ako ovaj poziv padne, cron je
+    dovršava (uređajima prijavljenim do tog trenutka). Šalje se odmah, u bilo
+    koje doba — samo dok traje drugo slanje vraća `{ kasnije: 'uskoro' }`, a
+    cron je pošalje pri sljedećem pozivu (najkasnije za sat). */
+export async function obavijestiONovom(p, opcije) {
+  let oznaceno = true;
+  try { await oznaciObavijest(p.id); } catch { oznaceno = false; /* šema još nije dopunjena */ }
+  let brava = null;                                     // null — bez dnevnika, šalje se bez brave
+  try { brava = await uzmiBravu('slanje'); } catch { /* bez dnevnika */ }
+  if (brava === false) {
+    if (oznaceno) return { kasnije: 'uskoro' };
+    brava = null;
+  }
+  try {
+    return await dostavi(`novo:${p.id}`, { zaPredavanja: true }, sadrzajNovog(p), opcije, 'slanje', p.naslov);
+  } finally {
+    if (brava) await pustiBravu('slanje').catch(() => { /* istekne sama */ });
+  }
+}
+
 /** Datum ('YYYY-MM-DD') i minute od ponoći u zoni predavanja. `sada` je
     zadan samo u simulaciji na testu (vidi api/send.js), inače je pravo vrijeme. */
 function sadaU(zona, sada = new Date()) {
@@ -112,14 +152,33 @@ export function vrijemeZaPodsjetnik(p, sada = new Date()) {
   return s.min >= od && s.min < doo;
 }
 
+/** Je li predavanje već počelo (po vremenu mjesta). */
+function poceo(p, sada) {
+  const s = sadaU(p.zona, sada);
+  const [h, m] = p.vrijeme.split(':').map(Number);
+  return p.datum < s.dan || (p.datum === s.dan && h * SAT + m <= s.min);
+}
+
 /**
- * Podsjetnik za predavanja koja su danas (po vremenu mjesta), onima koji ih
- * prate, u jutarnjem prozoru (vidi `prozor`). Zove je /api/send. Svako
- * predavanje ima svoj try: greška u jednom ne zaustavlja ostala.
+ * Nadoknada za predavanja (zove je /api/send):
+ *   1. „Novo predavanje“ — dovrši za ona kojima je obavijest krenula u zadnja
+ *      dva dana, ali samo uređajima koji su tada već bili prijavljeni (pao
+ *      push servis, istekao rok, zauzeta brava). Nova pretplata ne dobija
+ *      najave od prije;
+ *   2. podsjetnik — za predavanja koja su danas (po vremenu mjesta), onima
+ *      koji ih prate, u jutarnjem prozoru (vidi `prozor`).
+ * Svako predavanje ima svoj try: greška u jednom ne zaustavlja ostala.
  */
 export async function nadoknadiPredavanja(opcije) {
   const sada = opcije.sada || new Date();              // simulacija na testu, inače sada
   const izv = [];
+  for (const p of await predavanjaUObavjestavanju().catch(() => [])) {
+    if (poceo(p, sada)) continue;                      // počelo — aplikacija ga i ne prikazuje
+    try {
+      izv.push(await dostavi(`novo:${p.id}`, { zaPredavanja: true, prije: p.obavijest_od },
+        sadrzajNovog(p), opcije, 'nadoknada', p.naslov));
+    } catch (e) { izv.push({ kljuc: `novo:${p.id}`, greska: e.message }); }
+  }
   for (const p of await predavanjaUskoro(sada).catch(() => [])) {
     if (!vrijemeZaPodsjetnik(p, sada)) continue;
     try {

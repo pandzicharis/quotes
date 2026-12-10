@@ -23,7 +23,7 @@ const VERZIJA = '1.7.2';
    ponovo kroz onboarding. Dodan korak izbora izgleda u PWA toku, pa ide 3. */
 const UVOD_VERZIJA = 3;
 
-/* Predavanja (kalendar, plakati, podsjetnik na dan predavanja) su od 1.7.0
+/* Predavanja (kalendar, plakati, obavijest o novom predavanju) su od 1.7.0
    uključena za sve. Zastavica ostaje kao prekidač: s `false` se isključe
    svima (modul se tada ni ne učitava), a na jednom uređaju se onda uključe
    sa ?predavanja=1 i isključe sa ?predavanja=0. */

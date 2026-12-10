@@ -197,8 +197,9 @@ Poruka dana:  GET https://<domen>/api/send?nadoknadi=1    0-3 10 * * *  (10:00, 
 Predavanja:   GET https://<domen>/api/send?predavanja=1   0 7-9,11-21 * * *  (u puni sat, bez 10 h)
 ```
 
-`?predavanja=1` šalje **samo** podsjetnik za predavanja — na dan predavanja,
-onima koji su označili „Planiram ići“ — i poruku dana nikad ne dira. Bez 10 h: dva slanja nikad ne idu istovremeno,
+`?predavanja=1` šalje **samo** obavijesti o predavanjima — podsjetnik na dan
+predavanja onima koji su označili „Planiram ići“ i dovršetak „Novo predavanje“ —
+i poruku dana nikad ne dira. Bez 10 h: dva slanja nikad ne idu istovremeno,
 pa bi se u 10:00 sudarila s porukom dana — a poziv poruke dana
 (`?nadoknadi=1`) u 10 h ionako odradi i predavanja. Svaki sat je namjerno: podsjetnik izlazi u 9 h
 po vremenu mjesta predavanja (London je sat iza Sarajeva, Amerika šest do
@@ -215,10 +216,10 @@ provjeri za par minuta, s pravim obavijestima na test uređajima. Skripta
 parametri ne čitaju. **Proba opterećenja:** `scripts/proba-1300.mjs` prijavi
 ~1300 lažnih korisnika preko weba, pošalje im poruku dana kao cron (10:00,
 10:01, 10:03) i kaže kome je stiglo; lažne adrese vode na `/api/proba-push`,
-koji glumi push servis (samo na testu), pa nijedan telefon ništa ne dobija. Dodavanje i izmjena
-predavanja u adminu ne šalju nikakvu obavijest; podsjetnik ide samo onima koji
-planiraju ići, na dan predavanja oko 9 h po vremenu mjesta. U 7–9 h ide samo podsjetnik za
-predavanja. Svaki poziv od 11 h dalje šalje poruku dana samo
+koji glumi push servis (samo na testu), pa nijedan telefon ništa ne dobija. Obavijest „Novo predavanje“
+ide odmah kad se predavanje doda u adminu (u bilo koje doba), a podsjetnik onima
+koji planiraju ići — na dan predavanja oko 9 h po vremenu mjesta. U 7–9 h idu samo
+obavijesti o predavanjima. Svaki poziv od 11 h dalje šalje poruku dana samo
 uređajima koji je još nisu dobili: onima kod kojih je push servis pao,
 onima koji nisu stigli na red prije isteka vremena, i novim pretplatama.
 Ko je šta dobio piše u tabeli `isporuke`, pa niko ne dobije istu poruku
@@ -227,15 +228,23 @@ dvaput. Kad je sve dostavljeno, poziv iz baze čita samo id-eve pretplata
 poruke čita tek kad ima kome slati. Kašnjenje je moguće, ali poruka stigne
 do svih.
 
-Uz `PREDAVANJA_PUSH=1` isti poziv šalje **podsjetnik na dan predavanja**
+Uz `PREDAVANJA_PUSH=1` isti poziv dovršava obavijesti „Novo predavanje“ (dva
+dana od objave) — ali **samo uređajima koji su bili prijavljeni kad je
+obavijest krenula** (pao push servis, istekao rok slanja iz admina). Nova
+pretplata ne dobija najave od prije; ranije su nove pretplate u 7 h dobijale
+„Novo“ za sva predavanja iz zadnja dva dana odjednom. Obavijest o novom
+predavanju kreće samo kad je u adminu uključen prekidač „Pošalji obavijest“;
+bez njega je predavanje samo vidljivo u aplikaciji.
+
+Isti poziv šalje i **podsjetnik na dan predavanja**
 (ključ `danas:<id>`), onima koji planiraju ići: od 9 h po vremenu mjesta (sat
 prije početka kad predavanje počinje prije 10 h, ali ne prije 7 h) do 12 h.
 Za BiH i Evropu to je poziv u 9 h, London u 10 h po našem, Zaljev u 7 h po
 našem, Amerika popodne ili navečer po našem. Poslije 12 h se ne šalje — ko
 tek tada označi „Planiram ići“ ili mu se pretplata obnovi, ne dobija
 obavijest usred dana. Gdje cron tamošnje jutro ne dočeka (Malezija,
-Australija), ide prvim pozivom tog dana između 7 i 22 h njihovih. Ništa se ne
-šalje unaprijed ni pri dodavanju predavanja.
+Australija), ide prvim pozivom tog dana između 7 i 22 h njihovih. Podsjetnik
+dan prije više ne postoji.
 
 Nadoknada usput čisti: stare isporuke (14 dana), brojače pregleda starije
 od 7 dana i **prošla predavanja — dva dana poslije datuma brišu se iz baze**.
