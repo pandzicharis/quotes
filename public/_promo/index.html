@@ -213,7 +213,7 @@
     }).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v)));
     $('nad').textContent = 'Novo u aplikaciji';
     $('naslov').innerHTML = 'Sva predavanja <em>na jednom mjestu.</em>';
-    $('pod').innerHTML = 'Sva predavanja <b>hafiza Ammara Bašića</b>, uz notifikaciju dan prije.';
+    $('pod').innerHTML = 'Sva predavanja <b>hafiza Ammara Bašića</b>, uz notifikaciju na dan predavanja.';
     const p = predavanja[0];
     const MJ = ['januar', 'februar', 'mart', 'april', 'maj', 'juni', 'juli', 'august', 'septembar', 'oktobar', 'novembar', 'decembar'];
     const [, m, d] = p.datum.split('-').map(Number);
