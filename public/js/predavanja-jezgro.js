@@ -208,8 +208,8 @@ export const noviKljuc = () => (crypto.randomUUID?.() || `${Date.now()}${Math.ra
 
 export const linkPlakata = p => (p?.kljuc ? `${location.origin}/plakat/?k=${p.kljuc}` : '');
 
-/** Čuva predavanje. Vraća { predavanje, obavijest } — obavijest je uvijek
-    null: čuvanje ne šalje push (polje ostaje radi starijih servera). */
+/** Čuva predavanje. Vraća { predavanje, obavijest } — obavijest je koliko je
+    push notifikacija otišlo za novo predavanje (null kad se nije slalo). */
 export async function sacuvajPredavanje(p, tajna) {
   if (!radiLokalno()) {
     const d = await poziv(p.id ? 'PUT' : 'POST', p.id ? `?id=${p.id}` : '', { tajna, tijelo: p });

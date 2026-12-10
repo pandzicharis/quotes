@@ -53,8 +53,9 @@ const pracena = () => cita(PRACENA, []);
 const prati = id => pracena().includes(id);
 
 /* Izbor obavijesti i praćena predavanja idu serveru uz push pretplatu — po
-   njima zna kome šalje podsjetnik na dan predavanja (oko 9 h). Bez
-   pretplate (podsjetnik isključen) sve ostaje na uređaju i ide uz sljedeću. */
+   njima zna kome šalje „Novo predavanje“, a kome podsjetnik na dan predavanja
+   (oko 9 h). Bez pretplate (podsjetnik isključen) sve ostaje na uređaju i ide
+   uz sljedeću. */
 async function javiServeru() {
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
@@ -311,7 +312,7 @@ function napraviPostavku() {
   $('#r-notif')?.insertAdjacentHTML('afterend', `
     <button class="red" id="r-pred-notif">
       <span class="red__ikona"><svg><use href="#i-kalendar"/></svg></span>
-      <span class="red__telo"><b>Obavijesti za predavanja</b><span>Podsjetnik ujutro na dan predavanja na koje planiraš ići</span></span>
+      <span class="red__telo"><b>Obavijesti za predavanja</b><span>Svako novo predavanje i podsjetnik ujutro na dan predavanja na koje planiraš ići</span></span>
       <span class="red__kraj"><span class="prekidac" id="p-pred-notif" role="switch" aria-checked="true"></span></span>
     </button>`);
   // razvojna alatka, kao „Ponovi uvod“: splash novih predavanja kakav vidi korisnik

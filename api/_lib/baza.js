@@ -120,9 +120,11 @@ const STRANICA = 1000;
 
 /** Sve pretplate u obliku koji `web-push` prima direktno, plus `id` za brisanje.
     `zaPredavanja` ostavlja samo uređaje koji nisu isključili obavijesti o
-    predavanjima, a `prati` (id predavanja) samo one koji ga prate. */
-const filterPretplata = ({ zaPredavanja = false, prati = 0 } = {}) =>
-  `${zaPredavanja || prati ? '&predavanja=is.true' : ''}${prati ? `&pracena=cs.%7B${Number(prati)}%7D` : ''}`;
+    predavanjima, `prati` (id predavanja) samo one koji ga prate, a `prije`
+    (vrijeme) samo one prijavljene do tada. */
+const filterPretplata = ({ zaPredavanja = false, prati = 0, prije = null } = {}) =>
+  `${zaPredavanja || prati ? '&predavanja=is.true' : ''}${prati ? `&pracena=cs.%7B${Number(prati)}%7D` : ''}` +
+  (prije ? `&napravljeno=lte.${encodeURIComponent(new Date(prije).toISOString())}` : '');
 const uPretplatu = red => ({ id: red.id, endpoint: red.endpoint, keys: { p256dh: red.p256dh, auth: red.auth } });
 
 export async function svePretplate(filter = {}) {
@@ -254,7 +256,7 @@ export async function ocistiIsporuke(dana = 14) {
 /* ---------- pregled: sažeci slanja i brojači događaja ---------- */
 const TAB_SLANJA = 'slanja';
 const TAB_DOGADJAJI = 'dogadjaji';
-// novo: i podsjetnik: su stare obavijesti — dodir na neku još može stići
+// podsjetnik: je stari podsjetnik dan prije — dodir na neki još može stići
 export const KLJUC_OBAVIJESTI = /^(dan:\d{4}-\d{2}-\d{2}|danas:\d{1,16}|novo:\d{1,16}|podsjetnik:\d{1,16})$/;
 const PORUKA = /^poruka:\d{1,6}$/;
 const PREDAVANJE = /^predavanje:\d{1,16}$/;
@@ -472,6 +474,13 @@ export async function predavanjePoKljucu(k) {
   return (await r.json())[0] || null;
 }
 
+/** Objavljena predavanja čija je obavijest „Novo“ krenula u zadnja dva dana —
+    nadoknada je dostavlja uređajima koji su tada bili prijavljeni, a nemaju je. */
+export async function predavanjaUObavjestavanju() {
+  const od = new Date(Date.now() - 2 * 86400000).toISOString();
+  return (await zahtjev(`${TAB_PREDAVANJA}?select=${JAVNA_POLJA},obavijest_od&objavljeno=is.true&obavijest_od=gte.${od}`)).json();
+}
+
 /** Objavljena predavanja od jučer do prekosutra (UTC) — kandidati za
     podsjetnik na dan predavanja; dan u zoni predavanja provjerava pozivalac.
     `sada` je zadan samo u simulaciji na testu. */
@@ -490,6 +499,15 @@ export async function obrisiProslaPredavanja(dana = 2) {
   const danas = `${x.year}-${x.month}-${x.day}`;
   const granica = new Date(Date.parse(`${danas}T12:00:00Z`) - dana * 86400000).toISOString().slice(0, 10);
   await zahtjev(`${TAB_PREDAVANJA}?datum=lt.${granica}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+}
+
+/** Bilježi kad je krenula obavijest „Novo“ — samo prvi put. */
+export async function oznaciObavijest(id) {
+  await zahtjev(`${TAB_PREDAVANJA}?id=eq.${Number(id)}&obavijest_od=is.null`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({ obavijest_od: new Date().toISOString() }),
+  });
 }
 
 export async function dodajPredavanje(p) {
