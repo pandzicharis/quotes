@@ -167,7 +167,7 @@ function otvoriUredjivanje(id) {
   otvoriModal();
 }
 
-/* ---------- lista: samo naredna — održana ostaju u bazi i u izvozu, ali se ne prikazuju ---------- */
+/* ---------- lista: samo naredna — održana ostaju u bazi, ali se ne prikazuju ---------- */
 $('#lista-trazi').addEventListener('input', () => crtajListu());
 
 function crtajListu() {
@@ -608,7 +608,8 @@ function izvozPostavi(nacin) {
   izvozOsvjezi();
 }
 
-/** Objavljena predavanja u izabranom mjesecu ili periodu, redom. */
+/** Objavljena predavanja u izabranom mjesecu ili periodu, redom — bez
+    održanih: raspored je za ono što tek dolazi. */
 function zaIzvoz() {
   let od, do_;
   if (izvozNacin === 'mjesec') {
@@ -619,7 +620,10 @@ function zaIzvoz() {
     od = $('#izvoz-od').value || '0000-01-01';
     do_ = $('#izvoz-do').value || '9999-12-31';
   }
-  return lista.filter(p => p.datum >= od && p.datum <= do_ && p.objavljeno !== false).sort(poRedu);
+  const sada = Date.now();
+  return lista
+    .filter(p => p.datum >= od && p.datum <= do_ && p.objavljeno !== false && !proslo(p, sada))
+    .sort(poRedu);
 }
 
 const opisPerioda = () => {
